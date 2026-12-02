@@ -3209,6 +3209,11 @@ a {
 .re-buyin small {
   color: var(--felt-700);
 }
+.re-autosave {
+  font-size: 0.75rem;
+  color: var(--felt-700);
+  font-style: italic;
+}
 .re-places {
   display: inline-flex;
   flex-wrap: wrap;

@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect, useCallback } from "react";
+import { useMemo, useState, useEffect, useCallback, useRef } from "react";
 import { Link } from "react-router-dom";
 import { gbp, winnerName, type Tournament, type TournamentStatus, type Member } from "../data.ts";
 import { useClub } from "../ClubContext.ts";
@@ -93,18 +93,31 @@ const placeMedal = (place: number | null | undefined): string =>
 const bulletCost = (t: Tournament): number =>
   t.buyIn && t.buyIn > 0 ? t.buyIn : 10;
 
+// A night is "over" from 5am the morning after the game date.
+const nightIsOver = (date: string): boolean => {
+  const cutoff = new Date(`${date}T05:00:00`);
+  cutoff.setDate(cutoff.getDate() + 1);
+  return Date.now() >= cutoff.getTime();
+};
+
 // Inline editor for a single player's game result: bullets (rebuys), finish
 // place and winnings. Writes to the tournament_results record for the player.
+// With autoSaveBullets (a game in progress) each bullet tap saves straight
+// away; place and winnings still wait for Save.
 function ResultEditor({
   tournament,
   member,
   existing,
+  autoSaveBullets,
+  onBulletsSaved,
   onSaved,
   onClose,
 }: {
   tournament: Tournament;
   member: Member;
   existing?: ResultRow;
+  autoSaveBullets: boolean;
+  onBulletsSaved: () => Promise<void>;
   onSaved: () => Promise<void>;
   onClose: () => void;
 }) {
@@ -118,19 +131,65 @@ function ResultEditor({
   );
   const [winnings, setWinnings] = useState<number>(existing?.cash_out ?? 0);
   const [busy, setBusy] = useState(false);
+  const [bulletSaves, setBulletSaves] = useState(0);
+  const [bulletsSaved, setBulletsSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // The player's result row id (set once a bullet auto-save creates it) and
+  // the last saved place / winnings, which bullet auto-saves leave untouched.
+  const resultId = useRef<number | undefined>(existing?.id);
+  const savedPlace = useRef<number | undefined>(existing?.finish_place ?? undefined);
+  const savedCash = useRef<number>(existing?.cash_out ?? 0);
+  // Bullet saves run one after another so rapid taps land in order.
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
 
   const buyInTotal = bullets * perBullet;
   const net = (Number(winnings) || 0) - buyInTotal;
+
+  const changeBullets = (next: number) => {
+    if (next === bullets) return;
+    setBullets(next);
+    if (!autoSaveBullets) return;
+    setBulletSaves((n) => n + 1);
+    setBulletsSaved(false);
+    saveQueue.current = saveQueue.current.then(async () => {
+      try {
+        setError(null);
+        const total = next * perBullet;
+        if (resultId.current != null) {
+          await updateResult(resultId.current, {
+            finishPlace: savedPlace.current,
+            buyInTotal: total,
+            cashOut: savedCash.current,
+          });
+        } else {
+          const created = await recordResult(tournament.id, {
+            userId: Number(member.id),
+            finishPlace: savedPlace.current,
+            buyInTotal: total,
+            cashOut: savedCash.current,
+          });
+          resultId.current = created.id;
+        }
+        await onBulletsSaved();
+        setBulletsSaved(true);
+      } catch (e: any) {
+        setError(e.message || "Failed to save bullets");
+      } finally {
+        setBulletSaves((n) => n - 1);
+      }
+    });
+  };
 
   const save = async () => {
     try {
       setBusy(true);
       setError(null);
+      await saveQueue.current;
       const finishPlace = place === "" ? undefined : Number(place);
       const cashOut = Number(winnings) || 0;
-      if (existing) {
-        await updateResult(existing.id, { finishPlace, buyInTotal, cashOut });
+      if (resultId.current != null) {
+        await updateResult(resultId.current, { finishPlace, buyInTotal, cashOut });
       } else {
         await recordResult(tournament.id, {
           userId: Number(member.id),
@@ -157,15 +216,18 @@ function ResultEditor({
       <div className="result-editor-row">
         <span className="re-label">Bullets</span>
         <div className="re-stepper">
-          <button type="button" onClick={() => setBullets((b) => Math.max(1, b - 1))} disabled={busy}>
+          <button type="button" onClick={() => changeBullets(Math.max(1, bullets - 1))} disabled={busy}>
             −
           </button>
           <span className="re-bullets">{bullets}</span>
-          <button type="button" onClick={() => setBullets((b) => b + 1)} disabled={busy}>
+          <button type="button" onClick={() => changeBullets(bullets + 1)} disabled={busy}>
             +
           </button>
         </div>
         <span className="re-buyin">= {gbp(buyInTotal)} <small>({gbp(perBullet)}/bullet)</small></span>
+        {autoSaveBullets && (bulletSaves > 0 || bulletsSaved) && (
+          <span className="re-autosave">{bulletSaves > 0 ? "Saving…" : "✓ Saved"}</span>
+        )}
       </div>
       <div className="result-editor-row">
         <span className="re-label">Place</span>
@@ -214,7 +276,8 @@ function ResultEditor({
           {busy ? "Saving…" : "Save"}
         </button>
         <button type="button" className="btn-ghost" onClick={onClose} disabled={busy}>
-          Cancel
+          {/* Bullets are already saved in a live game, so this just closes. */}
+          {autoSaveBullets ? "Close" : "Cancel"}
         </button>
       </div>
     </div>
@@ -434,6 +497,11 @@ function GameRoster({
             tournament={tournament}
             member={m}
             existing={resultFor(m.id)}
+            autoSaveBullets={tournament.status === "live" && !nightIsOver(tournament.date)}
+            onBulletsSaved={async () => {
+              await loadResults();
+              await refresh();
+            }}
             onClose={() => setOpenId(null)}
             onSaved={async () => {
               setOpenId(null);
@@ -763,13 +831,6 @@ export default function Tournaments() {
     }
     return new Set([...latestByDate.values()].map((v) => v.id));
   }, [tournaments]);
-
-  // A night is "over" from 5am the morning after the game date.
-  const nightIsOver = (date: string): boolean => {
-    const cutoff = new Date(`${date}T05:00:00`);
-    cutoff.setDate(cutoff.getDate() + 1);
-    return Date.now() >= cutoff.getTime();
-  };
 
   const sorted = [...tournaments].sort((a, b) => {
     if (order[a.status] !== order[b.status]) return order[a.status] - order[b.status];
