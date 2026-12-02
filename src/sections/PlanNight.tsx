@@ -9,6 +9,7 @@ import {
   removeDate,
   lockPlanningDate,
   toggleAttendee,
+  addPlanningPlayer,
   loginUrl,
   type PlanningDate,
 } from "../api.ts";
@@ -321,6 +322,18 @@ export default function PlanNight() {
                   members={members}
                   isLeader={leader?.id === d.id}
                   busy={busy === d.id}
+                  canWrite={!!user && user.canWrite !== false}
+                  onAddPlayer={async (memberId) => {
+                    try {
+                      setBusy(d.id);
+                      await addPlanningPlayer(d.id, memberId);
+                      await load();
+                    } catch (e: any) {
+                      setErr(e.message || "Couldn't add the player.");
+                    } finally {
+                      setBusy(null);
+                    }
+                  }}
                   onVote={() => handleVote(d.id)}
                   onRemove={() => handleRemove(d.id)}
                   onToggleMember={async (memberId) => {
@@ -372,13 +385,26 @@ interface CardProps {
   members: Member[];
   isLeader: boolean;
   busy: boolean;
+  canWrite: boolean;
   onVote: () => void;
   onRemove: () => void;
   onToggleMember: (memberId: string) => void;
+  onAddPlayer: (memberId: string) => void;
   onSetup: (name: string, venue: string, host: string) => void;
 }
 
-function PlanDateCard({ d, members, isLeader, busy, onVote, onRemove, onToggleMember, onSetup }: CardProps) {
+function PlanDateCard({
+  d,
+  members,
+  isLeader,
+  busy,
+  canWrite,
+  onVote,
+  onRemove,
+  onToggleMember,
+  onAddPlayer,
+  onSetup,
+}: CardProps) {
   const [setup, setSetup] = useState(false);
   const [name, setName] = useState(() => randomTournamentName(d.date));
   const [venue, setVenue] = useState("The Card Room, Ealing");
@@ -434,7 +460,7 @@ function PlanDateCard({ d, members, isLeader, busy, onVote, onRemove, onToggleMe
       {d.locked && (
         <p className="plan-locked-note">
           {d.name ? <strong>{d.name}</strong> : "Tournament night"} is locked in.
-          {" "}These players are set until game day — head to Tournaments to start the game.
+          {" "}Late joiners can still be added below — head to Tournaments to start the game.
         </p>
       )}
 
@@ -500,6 +526,28 @@ function PlanDateCard({ d, members, isLeader, busy, onVote, onRemove, onToggleMe
               {v.name || v.email.split("@")[0]}
             </span>
           ))}
+        </div>
+      )}
+
+      {/* Locked nights keep a way to add players who join after lock-in. */}
+      {d.locked && canWrite && members.some((m) => !presentIds.has(m.id)) && (
+        <div className="roster-add">
+          <select
+            value=""
+            onChange={(e) => {
+              if (e.target.value) onAddPlayer(e.target.value);
+            }}
+            disabled={busy}
+          >
+            <option value="">+ Add player…</option>
+            {members
+              .filter((m) => !presentIds.has(m.id))
+              .map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+          </select>
         </div>
       )}
 
