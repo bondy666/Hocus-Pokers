@@ -3722,3 +3722,80 @@ a {
 .tournament.pending {
   scroll-margin-top: 5.5rem;
 }
+
+/* ----- floating "Install app" button on the home page ----- */
+.install-prompt {
+  position: fixed;
+  right: 1rem;
+  bottom: 1.2rem;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.6rem;
+  max-width: calc(100vw - 2rem);
+}
+.install-bar {
+  display: flex;
+  align-items: center;
+  background: var(--gold-400);
+  border: 1px solid var(--gold-300);
+  border-radius: 999px;
+  box-shadow: var(--shadow);
+}
+.install-btn,
+.install-close {
+  font: inherit;
+  color: var(--ink-900);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.install-btn {
+  font-weight: 700;
+  padding: 0.7rem 0.4rem 0.7rem 1.1rem;
+}
+.install-close {
+  font-size: 0.85rem;
+  padding: 0.7rem 0.9rem 0.7rem 0.6rem;
+  opacity: 0.7;
+}
+.install-close:hover {
+  opacity: 1;
+}
+.install-help {
+  width: 18rem;
+  max-width: 100%;
+  padding: 0.9rem 1rem;
+  color: var(--ink-900);
+  background: var(--cream-100);
+  border: 1px solid var(--gold-400);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  font-size: 0.9rem;
+}
+.install-help p {
+  margin: 0 0 0.4rem;
+}
+.install-help ol {
+  margin: 0;
+  padding-left: 1.2rem;
+  line-height: 1.5;
+}
+.install-help-close {
+  margin-top: 0.7rem;
+  font: inherit;
+  font-weight: 600;
+  color: var(--cream-100);
+  background: var(--felt-700);
+  border: 0;
+  border-radius: 999px;
+  padding: 0.4rem 1rem;
+  cursor: pointer;
+}
+@media (max-width: 860px) {
+  /* sit above the bottom tab bar */
+  .install-prompt {
+    bottom: calc(4.9rem + env(safe-area-inset-bottom, 0px));
+  }
+}

@@ -14,6 +14,7 @@ import {
 import { useClub } from "../ClubContext.ts";
 import { getPlanning, type PlanningDate } from "../api.ts";
 import BanterBox from "../components/BanterBox.tsx";
+import InstallPrompt from "../components/InstallPrompt.tsx";
 import { iso, prettyDate } from "./PlanNight.tsx";
 import { nightIsOver } from "./Tournaments.tsx";
 
@@ -193,6 +194,8 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      <InstallPrompt />
     </>
   );
 }
