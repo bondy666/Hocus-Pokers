@@ -492,16 +492,24 @@ function GameRoster({
 
 // Button that clones a tournament into a fresh game on the same night. Lights
 // up (enabled) only on the day of the night, once the previous game finished.
+// Also used on a reopened game from a past night to add an extra game that was
+// played but never entered at the time (pass confirmMessage to guard it).
 function NewGameButton({
   id,
   refresh,
   label = "Start game",
+  busyLabel = "Starting…",
+  className = "btn-save start-game",
+  confirmMessage,
   disabled = false,
   title,
 }: {
   id: string;
   refresh: () => Promise<void>;
   label?: string;
+  busyLabel?: string;
+  className?: string;
+  confirmMessage?: string;
   disabled?: boolean;
   title?: string;
 }) {
@@ -509,11 +517,15 @@ function NewGameButton({
   const [error, setError] = useState<string | null>(null);
 
   const onClick = async () => {
+    if (confirmMessage && !confirm(confirmMessage)) return;
     try {
       setBusy(true);
       setError(null);
       await cloneTournament(id);
       await refresh();
+      // The button stays mounted when adding an extra game (the source game
+      // is still live), so release it for the next one.
+      setBusy(false);
     } catch (e: any) {
       setError(e.message || "Failed to create game");
       setBusy(false);
@@ -524,12 +536,12 @@ function NewGameButton({
     <>
       <button
         type="button"
-        className="btn-save start-game"
+        className={className}
         onClick={onClick}
         disabled={busy || disabled}
         title={title}
       >
-        {busy ? "Starting…" : label}
+        {busy ? busyLabel : label}
       </button>
       {error && <span className="chip-err">{error}</span>}
     </>
@@ -843,6 +855,22 @@ export default function Tournaments() {
                             title="Start the next game of the night"
                           />
                         )}
+                      {/* A live game on a past night is one that's been reopened:
+                          offer to add further games played that night. */}
+                      {t.status === "live" && t.date < todayIso && (
+                        <NewGameButton
+                          id={t.id}
+                          refresh={async () => {
+                            await refresh();
+                            await loadPending();
+                          }}
+                          label="+ Add extra game"
+                          busyLabel="Adding…"
+                          className="btn-ghost"
+                          confirmMessage={`Add another game played on ${formatDate(t.date)}? It copies this game's players, ready for you to record the results.`}
+                          title="Add another game that was played on this night"
+                        />
+                      )}
                       {!nightIsOver(t.date) && t.status !== "complete" && (
                         <DeleteButton id={t.id} name={t.name} refresh={refresh} />
                       )}
