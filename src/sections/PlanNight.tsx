@@ -38,7 +38,7 @@ function buildWhatsAppText(d: PlanningDate): string {
   players.forEach((p) => lines.push(`• ${p}`));
   lines.push(
     "",
-    "⏰ Any late registrations to expect? Let us know, or add yourself in the app:",
+    "⏰ Any late entries? Register here:",
     `${NIGHT_URL}#night-${d.date}`,
     "",
     "Bring Cash. ♠️♥️♣️♦️"
