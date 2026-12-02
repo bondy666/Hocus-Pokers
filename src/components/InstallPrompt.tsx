@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   canPromptInstall,
   isAndroid,
+  isInAppBrowser,
   isInstalled,
   isInstalledOnDevice,
   isIos,
@@ -11,9 +12,12 @@ import {
 
 const DISMISSED_KEY = "hp-install-dismissed";
 
-// A floating "Install app" button: a one-tap install on Android (or a short
-// how-to if the browser does not offer one), and a how-to on iPhone/iPad. It never shows inside the installed app, and goes
-// away once it's been dismissed or the app has been installed.
+// A floating "Install app" button. One tap on Android where the browser offers
+// it; otherwise a short how-to for the browser menu (Android) or Share button
+// (iPhone/iPad). Links opened from WhatsApp and similar land in a mini browser
+// that can't install anything, so there it says to open the page in the real
+// browser instead. It never shows inside the installed app, and goes away once
+// it's been dismissed or the app has been installed.
 export default function InstallPrompt() {
   // Opening any page with ?install=1 forgets an earlier dismissal and shows the
   // button even if the app looks installed, so it can be checked on a device.
@@ -28,6 +32,7 @@ export default function InstallPrompt() {
     }
   });
   const [showHelp, setShowHelp] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [onDevice, setOnDevice] = useState(false);
 
   // Already installed on this phone but opened in the browser: hide the button.
@@ -41,8 +46,9 @@ export default function InstallPrompt() {
 
   const ios = isIos();
   const android = isAndroid();
+  const inApp = isInAppBrowser();
   if (!preview && (dismissed || onDevice || isInstalled())) return null;
-  if (!preview && !androidReady && !ios && !android) return null;
+  if (!preview && !androidReady && !ios && !android && !inApp) return null;
 
   const dismiss = () => {
     setDismissed(true);
@@ -53,33 +59,74 @@ export default function InstallPrompt() {
     }
   };
 
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/`);
+      setCopied(true);
+    } catch {
+      window.prompt("Copy this address into your browser:", `${window.location.origin}/`);
+    }
+  };
+
+  const onInstallClick = () => {
+    if (androidReady && !inApp) void promptInstall();
+    else setShowHelp((v) => !v);
+  };
+
   return (
     <div className="install-prompt">
       {showHelp && (
         <div className="install-help" role="dialog" aria-label="Install the app">
-          <p>
-            <strong>Add Hocus Pokers to your Home Screen</strong>
-          </p>
-          {ios ? (
-            <ol>
-              <li>
-                Tap the <strong>Share</strong> button <span aria-hidden="true">⬆️</span> in Safari
-                (bottom or top of the screen).
-              </li>
-              <li>
-                Choose <strong>Add to Home Screen</strong>, then <strong>Add</strong>.
-              </li>
-            </ol>
+          {inApp ? (
+            <>
+              <p>
+                <strong>Open this in your browser first</strong>
+              </p>
+              <p>
+                This page is open inside another app, which can't install it. Open it in{" "}
+                {ios ? "Safari" : "Chrome"} instead, then tap Install app again.
+              </p>
+              <ol>
+                <li>
+                  Tap the menu (<strong>⋮</strong> or <strong>⋯</strong>) or the compass icon.
+                </li>
+                <li>
+                  Choose <strong>Open in {ios ? "Safari" : "Chrome"}</strong> (or{" "}
+                  <strong>Open in browser</strong>).
+                </li>
+              </ol>
+              <button type="button" className="install-help-copy" onClick={() => void copyLink()}>
+                {copied ? "✓ Link copied" : "Copy link"}
+              </button>
+            </>
           ) : (
-            <ol>
-              <li>
-                Tap the browser menu <strong>⋮</strong> (top right in Chrome).
-              </li>
-              <li>
-                Choose <strong>Install app</strong> or <strong>Add to Home screen</strong>, then
-                confirm.
-              </li>
-            </ol>
+            <>
+              <p>
+                <strong>Add Hocus Pokers to your Home Screen</strong>
+              </p>
+              {ios ? (
+                <ol>
+                  <li>
+                    Tap the <strong>Share</strong> button <span aria-hidden="true">⬆️</span> in your
+                    browser (in Safari it's at the bottom or top of the screen).
+                  </li>
+                  <li>
+                    Scroll to <strong>Add to Home Screen</strong>, then tap <strong>Add</strong>.
+                  </li>
+                </ol>
+              ) : (
+                <ol>
+                  <li>
+                    Tap the browser menu (<strong>⋮</strong> in Chrome or Edge, <strong>☰</strong> in
+                    Samsung Internet).
+                  </li>
+                  <li>
+                    Choose <strong>Install app</strong> or <strong>Add to Home screen</strong>, then
+                    confirm.
+                  </li>
+                </ol>
+              )}
+            </>
           )}
           <button type="button" className="install-help-close" onClick={() => setShowHelp(false)}>
             Got it
@@ -87,11 +134,7 @@ export default function InstallPrompt() {
         </div>
       )}
       <div className="install-bar">
-        <button
-          type="button"
-          className="install-btn"
-          onClick={() => (androidReady ? void promptInstall() : setShowHelp((v) => !v))}
-        >
+        <button type="button" className="install-btn" onClick={onInstallClick}>
           📲 Install app
         </button>
         <button type="button" className="install-close" onClick={dismiss} aria-label="Hide install button">

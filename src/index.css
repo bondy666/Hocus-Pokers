@@ -3799,3 +3799,14 @@ a {
     bottom: calc(4.9rem + env(safe-area-inset-bottom, 0px));
   }
 }
+.install-help-copy {
+  margin: 0.7rem 0.5rem 0 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink-900);
+  background: var(--gold-400);
+  border: 0;
+  border-radius: 999px;
+  padding: 0.4rem 1rem;
+  cursor: pointer;
+}

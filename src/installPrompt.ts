@@ -66,3 +66,16 @@ export async function isInstalledOnDevice(): Promise<boolean> {
 export const isIos = (): boolean =>
   /iPad|iPhone|iPod/.test(navigator.userAgent) ||
   (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
+
+/**
+ * WhatsApp, Facebook, Instagram and similar open links in a mini browser that
+ * cannot install apps. Spotted by their user agents, and (on Android, where
+ * they are Chrome Custom Tabs) by a referrer naming the app that opened us.
+ */
+export const isInAppBrowser = (): boolean => {
+  const ua = navigator.userAgent;
+  if (/FBAN|FBAV|Instagram|WhatsApp|Snapchat|MicroMessenger|; wv\)/i.test(ua)) return true;
+  // Real iOS browsers (Safari, Chrome, Firefox...) include "Safari/"; web views don't.
+  if (isIos() && !/Safari\//.test(ua)) return true;
+  return document.referrer.startsWith("android-app://");
+};
