@@ -7,6 +7,12 @@
   "display": "standalone",
   "background_color": "#0b5d3b",
   "theme_color": "#0b5d3b",
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "https://hocuspokers.com/manifest.webmanifest"
+    }
+  ],
   "icons": [
     {
       "src": "/hocus_pokers_192x192.png",

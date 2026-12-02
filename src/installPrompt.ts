@@ -45,6 +45,23 @@ export const isInstalled = (): boolean =>
   window.matchMedia("(display-mode: fullscreen)").matches ||
   (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
+/** Android phones and tablets. */
+export const isAndroid = (): boolean => /Android/i.test(navigator.userAgent);
+
+/**
+ * Chrome can say whether this site is installed as an app on the device even
+ * when it is being viewed in the browser (needs `related_applications` in the
+ * manifest). Resolves false where the browser cannot tell.
+ */
+export async function isInstalledOnDevice(): Promise<boolean> {
+  const nav = navigator as Navigator & { getInstalledRelatedApps?: () => Promise<unknown[]> };
+  try {
+    return ((await nav.getInstalledRelatedApps?.()) ?? []).length > 0;
+  } catch {
+    return false;
+  }
+}
+
 /** iPhone/iPad, which can only install via Share → Add to Home Screen. */
 export const isIos = (): boolean =>
   /iPad|iPhone|iPod/.test(navigator.userAgent) ||

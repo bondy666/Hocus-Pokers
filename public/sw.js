@@ -8,6 +8,11 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(self.clients.claim());
 });
 
+// Chrome on Android only offers installation to sites whose service worker
+// handles fetches. This handler deliberately does nothing: every request goes
+// to the network exactly as before.
+self.addEventListener("fetch", () => {});
+
 self.addEventListener("push", (event) => {
   let data = {};
   try {
