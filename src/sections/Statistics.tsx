@@ -160,7 +160,8 @@ export default function Statistics() {
       <div className="section-inner">
         <h2 className="section-title">The Cage</h2>
         <p className="section-sub">
-          Career P&amp;L, buy-ins, finishes and yearly standings across the felt.
+          Who's up and who's down: every player's profit and loss, buy-ins, finishes and yearly
+          standings.
         </p>
         <p className="section-sub">
           All monetary stats are recorded from game 42 onwards. No historical data prior to this.
@@ -192,7 +193,7 @@ export default function Statistics() {
             <div className="stats-block">
               <h3 className="stats-heading">Career earnings</h3>
               <p className="stats-note">
-                Each player's career net. Black bars are in profit, red bars are down.
+                Each player's all-time profit or loss. Black bars are in profit, red bars are down.
               </p>
               {clubBars.length > 0 ? (
                 <BarChart items={clubBars} yMax={5000} />
@@ -204,7 +205,7 @@ export default function Statistics() {
             <div className="stats-block">
               <h3 className="stats-heading">Win / loss over time</h3>
               <p className="stats-note">
-                Cumulative net P&amp;L per player. Tap a name to show or hide their line.
+                Each player's running profit or loss, game by game. Tap a name to show or hide their line.
               </p>
               {stats.timeline.series.length > 0 && labels.length > 0 ? (
                 <LineChart labels={labels} series={stats.timeline.series} yMin={-5000} yMax={5000} />
@@ -220,7 +221,7 @@ export default function Statistics() {
                   <thead>
                     <tr>
                       <th>Player</th>
-                      <th className="num">Net P&amp;L</th>
+                      <th className="num">Profit / loss</th>
                       <th className="num">Buy-ins</th>
                       <th className="num">Cashed out</th>
                       <th className="num">Games</th>
@@ -228,7 +229,7 @@ export default function Statistics() {
                       <th className="num">🥈</th>
                       <th className="num">🥉</th>
                       <th className="num">🏆</th>
-                      <th className="num">ITM</th>
+                      <th className="num" title="Times finished in a paying place">In the money</th>
                       <th className="num">Avg finish</th>
                     </tr>
                   </thead>

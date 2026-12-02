@@ -132,7 +132,7 @@ export default function HallOfFame() {
             <h3 className="hof-title">🏠 Hosts leaderboard</h3>
             <p className="hof-note">Who's put the felt out most often.</p>
             {hof.hosts.length === 0 ? (
-              <p className="hof-empty">No host data yet — set a game's host on the Tournaments page.</p>
+              <p className="hof-empty">No host data yet — set a game's host on the Game Nights page.</p>
             ) : (
               <table className="hof-table">
                 <tbody>

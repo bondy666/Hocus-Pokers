@@ -39,7 +39,7 @@ export default function Members() {
   return (
     <section className="section" id="members">
       <div className="section-inner">
-        <h2 className="section-title">Member Profiles</h2>
+        <h2 className="section-title">Player Profiles</h2>
         <p className="section-sub">The regulars. One felt. Endless bad beats.</p>
 
         {canManage && !adding && (
@@ -52,7 +52,8 @@ export default function Members() {
 
         {!user && source !== "seed" && (
           <p className="member-hint">
-            Sign in on the Trophy Room page to add or update members.
+            <Link className="hint-link" to="/signin?from=/players">Sign in</Link> to add or update
+            members.
           </p>
         )}
 
@@ -383,6 +384,12 @@ function MemberForm({
   );
 }
 
+// Quick picks for a trophy's emoji; any other emoji can still be typed in.
+const TROPHY_EMOJIS = [
+  "🏆", "🥇", "🥈", "🥉", "🏅", "🎖️", "👑", "💎", "♠️", "♥️", "♣️", "♦️",
+  "🃏", "🎲", "💰", "💵", "🔥", "⭐", "🌟", "💪", "🤡", "🐟", "🦈", "🧊",
+];
+
 function TrophyManager({
   member,
   refresh,
@@ -450,6 +457,19 @@ function TrophyManager({
       ) : (
         <p className="stats-note">No trophies yet.</p>
       )}
+      <div className="emoji-picker" role="group" aria-label="Pick a trophy emoji">
+        {TROPHY_EMOJIS.map((e) => (
+          <button
+            type="button"
+            key={e}
+            className={`emoji-option${emoji === e ? " selected" : ""}`}
+            onClick={() => setEmoji(e)}
+            aria-pressed={emoji === e}
+          >
+            {e}
+          </button>
+        ))}
+      </div>
       <form className="trophy-add-row" onSubmit={add}>
         <input
           className="trophy-add-emoji"

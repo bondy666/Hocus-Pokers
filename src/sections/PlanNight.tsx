@@ -1,23 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
 import { useClub } from "../ClubContext.ts";
 import type { Member } from "../data.ts";
-import { gbp } from "../data.ts";
 import {
-  getPlanning,
   proposeDate,
   voteDate,
   removeDate,
   lockPlanningDate,
   toggleAttendee,
-  addPlanningPlayer,
   loginUrl,
   type PlanningDate,
 } from "../api.ts";
 
-const iso = (d: Date) =>
+export const iso = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-const prettyDate = (s: string) =>
+export const prettyDate = (s: string) =>
   new Date(s).toLocaleDateString("en-GB", {
     weekday: "short",
     day: "numeric",
@@ -40,7 +37,7 @@ function buildWhatsAppText(d: PlanningDate): string {
   return lines.join("\n");
 }
 
-function shareOnWhatsApp(d: PlanningDate) {
+export function shareOnWhatsApp(d: PlanningDate) {
   const text = encodeURIComponent(buildWhatsAppText(d));
   window.open(`https://wa.me/?text=${text}`, "_blank", "noopener,noreferrer");
 }
@@ -50,7 +47,10 @@ const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 // Club standard buy-in per bullet and the typical number of games in a night,
 // used to estimate the minimum prize pool once a night is locked in.
 const STANDARD_BUY_IN = 10;
-const GAMES_PER_NIGHT = 2;
+export const GAMES_PER_NIGHT = 2;
+
+export const estimatedPrizePool = (players: number): number =>
+  players * STANDARD_BUY_IN * GAMES_PER_NIGHT;
 
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
@@ -81,32 +81,34 @@ function randomTournamentName(dateStr: string): string {
   return pick(patterns)();
 }
 
-export default function PlanNight() {
-  const { user, authChecked, refresh, source, members } = useClub();
+// The date picker half of the Game Nights page: a calendar to propose dates
+// and a card per proposed date to vote, mark who's in and lock the night in.
+// The planning data is owned by the page (locked nights are shown there, next
+// to the games) and handed down with a reload callback.
+export default function Planner({
+  dates,
+  loading,
+  loadError,
+  load,
+}: {
+  dates: PlanningDate[];
+  loading: boolean;
+  loadError: string | null;
+  load: () => Promise<void>;
+}) {
+  const { user, refresh, members } = useClub();
 
-  const [dates, setDates] = useState<PlanningDate[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [err, setErr] = useState<string | null>(null);
+  const [actionErr, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState<number | "new" | null>(null);
+  const err = actionErr ?? loadError;
+
+  // A fresh load clears any earlier action error.
+  useEffect(() => {
+    setErr(null);
+  }, [dates]);
 
   const today = new Date();
   const [cursor, setCursor] = useState({ y: today.getFullYear(), m: today.getMonth() });
-
-  const load = async () => {
-    try {
-      const data = await getPlanning();
-      setDates(data);
-      setErr(null);
-    } catch {
-      setErr("Couldn't load the planner.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    load();
-  }, []);
 
   const byIso = useMemo(() => {
     const map = new Map<string, PlanningDate>();
@@ -114,8 +116,9 @@ export default function PlanNight() {
     return map;
   }, [dates]);
 
+  // Dates still up for discussion; locked-in nights live under "Coming up".
   const sorted = useMemo(
-    () => [...dates].sort((a, b) => (a.date < b.date ? -1 : 1)),
+    () => dates.filter((d) => !d.locked).sort((a, b) => (a.date < b.date ? -1 : 1)),
     [dates]
   );
 
@@ -184,7 +187,7 @@ export default function PlanNight() {
 
   const handleVote = async (id: number) => {
     if (!user) {
-      window.location.href = loginUrl("aad", "/plan");
+      window.location.href = loginUrl("aad", "/nights");
       return;
     }
     try {
@@ -199,11 +202,7 @@ export default function PlanNight() {
   };
 
   const handleRemove = async (id: number) => {
-    const target = dates.find((x) => x.id === id);
-    const msg = target?.locked
-      ? "Cancel this locked-in night? Other planned nights and proposed dates will stay."
-      : "Cancel this proposed date? It will be removed for everyone.";
-    if (!confirm(msg)) return;
+    if (!confirm("Remove this proposed date? It will be removed for everyone.")) return;
     try {
       setBusy(id);
       await removeDate(id);
@@ -216,24 +215,13 @@ export default function PlanNight() {
   };
 
   return (
-    <section className="section felt" id="plan">
-      <div className="section-inner">
-        <h2 className="section-title">Plan Tournament Nights</h2>
-        <p className="section-sub">
-          Propose dates, vote for the ones you can make, and lock in multiple upcoming nights.
-        </p>
-
-        {source === "seed" && (
-          <p className="admin-banner">
-            ⚠️ The planner needs the live database. Voting is disabled in seed mode.
-          </p>
-        )}
-
-        {authChecked && !user && (
-          <p className="admin-banner">
-            🃏 No sign-in needed — propose a date, then tap each player who's in.
-          </p>
-        )}
+    <>
+        <ol className="step-list">
+          <li>Tap a free day on the calendar to suggest it.</li>
+          <li>On the date's card, tap everyone who can make it.</li>
+          <li>Once a date is agreed, press <strong>Lock in this date</strong>.</li>
+        </ol>
+        <p className="step-hint">No sign-in needed for any of this.</p>
 
         {err && <p className="admin-note err" style={{ textAlign: "center" }}>{err}</p>}
 
@@ -305,7 +293,7 @@ export default function PlanNight() {
               })}
             </div>
             <p className="cal-hint">
-              Tap free days to propose them, then add players on each date card — no sign-in needed.
+              A number on a day is how many players can make it. 🔒 means that night is locked in.
             </p>
           </div>
 
@@ -313,7 +301,9 @@ export default function PlanNight() {
             {loading ? (
               <p className="stats-note">Loading proposed dates…</p>
             ) : sorted.length === 0 ? (
-              <p className="stats-note">No dates planned yet. Pick one or more from the calendar.</p>
+              <p className="stats-note">
+                No dates being discussed yet. Tap a day on the calendar to suggest one.
+              </p>
             ) : (
               sorted.map((d) => (
                 <PlanDateCard
@@ -322,18 +312,7 @@ export default function PlanNight() {
                   members={members}
                   isLeader={leader?.id === d.id}
                   busy={busy === d.id}
-                  canWrite={!!user && user.canWrite !== false}
-                  onAddPlayer={async (memberId) => {
-                    try {
-                      setBusy(d.id);
-                      await addPlanningPlayer(d.id, memberId);
-                      await load();
-                    } catch (e: any) {
-                      setErr(e.message || "Couldn't add the player.");
-                    } finally {
-                      setBusy(null);
-                    }
-                  }}
+                  signedIn={!!user}
                   onVote={() => handleVote(d.id)}
                   onRemove={() => handleRemove(d.id)}
                   onToggleMember={async (memberId) => {
@@ -372,11 +351,10 @@ export default function PlanNight() {
             target="_blank"
             rel="noopener noreferrer"
           >
-            <span aria-hidden="true">💬</span> Share on WhatsApp
+            <span aria-hidden="true">💬</span> Ask the group on WhatsApp
           </a>
         </div>
-      </div>
-    </section>
+    </>
   );
 }
 
@@ -385,11 +363,10 @@ interface CardProps {
   members: Member[];
   isLeader: boolean;
   busy: boolean;
-  canWrite: boolean;
+  signedIn: boolean;
   onVote: () => void;
   onRemove: () => void;
   onToggleMember: (memberId: string) => void;
-  onAddPlayer: (memberId: string) => void;
   onSetup: (name: string, venue: string, host: string) => void;
 }
 
@@ -398,11 +375,10 @@ function PlanDateCard({
   members,
   isLeader,
   busy,
-  canWrite,
+  signedIn,
   onVote,
   onRemove,
   onToggleMember,
-  onAddPlayer,
   onSetup,
 }: CardProps) {
   const [setup, setSetup] = useState(false);
@@ -434,66 +410,34 @@ function PlanDateCard({
   };
 
   return (
-    <div className={`plan-card ${d.locked ? "locked" : isLeader ? "leader" : ""}`}>
+    <div className={`plan-card ${isLeader ? "leader" : ""}`}>
       <div className="plan-card-head">
         <div>
           <div className="plan-card-date">{prettyDate(d.date)}</div>
-          {d.locked ? (
-            <span className="plan-badge locked">🔒 Locked in</span>
-          ) : (
-            isLeader && <span className="plan-badge">Most popular</span>
-          )}
+          {isLeader && <span className="plan-badge">Most popular</span>}
         </div>
-        {!d.locked && (
+        {signedIn ? (
           <button
             type="button"
             className={`vote-btn ${d.votedByMe ? "on" : ""}`}
             onClick={onVote}
             disabled={busy}
+            title={d.votedByMe ? "You're in — tap to change" : "Mark yourself as available"}
           >
-            {d.votedByMe ? "✓ Available" : "Vote"}
+            {d.votedByMe ? "✓ I'm in" : "I can make it"}
             <span className="vote-count">{d.voteCount}</span>
           </button>
+        ) : (
+          <span className="vote-tally">
+            {d.voteCount} {d.voteCount === 1 ? "player" : "players"} in
+          </span>
         )}
       </div>
 
-      {d.locked && (
-        <p className="plan-locked-note">
-          {d.name ? <strong>{d.name}</strong> : "Tournament night"} is locked in.
-          {" "}Late joiners can still be added below — head to Tournaments to start the game.
-        </p>
-      )}
-
-      {d.locked && (d.host || d.venue) && (
-        <p className="plan-locked-host">
-          {d.host ? (
-            <>
-              <span aria-hidden>🏠</span> Hosted by <strong>{d.host}</strong>
-              {d.venue ? ` — ${d.venue}` : ""}
-            </>
-          ) : (
-            <>
-              <span aria-hidden>📍</span> {d.venue}
-            </>
-          )}
-        </p>
-      )}
-
-      {d.locked && d.voters.length > 0 && (
-        <div className="plan-estimate">
-          <span className="plan-estimate-val">
-            {gbp(d.voters.length * STANDARD_BUY_IN * GAMES_PER_NIGHT)}
-          </span>
-          <span className="plan-estimate-lbl">
-            Est. min prize pool · {d.voters.length} player{d.voters.length === 1 ? "" : "s"} over {GAMES_PER_NIGHT} games
-          </span>
-        </div>
-      )}
-
-      {!d.locked && members.length > 0 && (
+      {members.length > 0 && (
         <div className="plan-attendees">
           <p className="plan-attendees-hint">
-            Date agreed on WhatsApp? Tap anyone who's in — no sign-in needed.
+            Who can make it? Tap a name to add or remove them.
           </p>
           <div className="plan-attendee-grid">
             {members.map((m) => {
@@ -529,48 +473,14 @@ function PlanDateCard({
         </div>
       )}
 
-      {/* Locked nights keep a way to add players who join after lock-in. */}
-      {d.locked && canWrite && members.some((m) => !presentIds.has(m.id)) && (
-        <div className="roster-add">
-          <select
-            value=""
-            onChange={(e) => {
-              if (e.target.value) onAddPlayer(e.target.value);
-            }}
-            disabled={busy}
-          >
-            <option value="">+ Add player…</option>
-            {members
-              .filter((m) => !presentIds.has(m.id))
-              .map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-          </select>
-        </div>
-      )}
-
-      {d.locked && (
-        <div className="plan-card-actions">
-          <button type="button" className="btn-whatsapp" onClick={() => shareOnWhatsApp(d)}>
-            <span aria-hidden>💬</span> Share on WhatsApp
-          </button>
-          <button type="button" className="btn-danger" onClick={onRemove} disabled={busy}>
-            Cancel night
-          </button>
-        </div>
-      )}
-
-      {!d.locked && (
-        <div className="plan-card-actions">
+      <div className="plan-card-actions">
           {!setup ? (
             <>
               <button type="button" className="btn-save" onClick={() => setSetup(true)}>
-                Set up tournament
+                Lock in this date
               </button>
               <button type="button" className="btn-danger" onClick={onRemove} disabled={busy}>
-                Cancel
+                Remove date
               </button>
             </>
           ) : (
@@ -628,16 +538,15 @@ function PlanDateCard({
                   disabled={busy || !name.trim()}
                   onClick={() => onSetup(name.trim(), venue.trim(), hostName)}
                 >
-                  Create tournament
+                  Lock in night
                 </button>
                 <button type="button" className="btn-ghost" onClick={() => setSetup(false)}>
-                  Cancel
+                  Back
                 </button>
               </div>
             </div>
           )}
-        </div>
-      )}
+      </div>
     </div>
   );
 }

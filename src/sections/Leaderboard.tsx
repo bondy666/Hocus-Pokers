@@ -14,9 +14,10 @@ export default function Leaderboard() {
   return (
     <section className="section felt" id="leaderboard">
       <div className="section-inner">
-        <h2 className="section-title">Career Leaderboard</h2>
+        <h2 className="section-title">Leaderboard</h2>
         <p className="section-sub">
-          Ranked by wins across trophy games — the first game of each night with 6+ registered members.
+          Ranked by trophy-game wins. The trophy game is the first game of each night, and it
+          counts when 6 or more members play. Tap a name for their full record.
         </p>
 
         <div className="table-wrap">
@@ -28,7 +29,7 @@ export default function Leaderboard() {
                 <th className="num">Wins</th>
                 <th className="num">Games</th>
                 <th className="num">Win rate</th>
-                <th className="num">Net P&amp;L</th>
+                <th className="num">Profit / loss</th>
               </tr>
             </thead>
             <tbody>

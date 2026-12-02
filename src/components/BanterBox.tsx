@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { getBanter, postBanter, updateBanter, deleteBanter, type BanterMessage } from "../api.ts";
+import { Link } from "react-router-dom";
 import { useClub } from "../ClubContext.ts";
 
 const MAX = 500;
@@ -167,7 +168,9 @@ export default function BanterBox() {
           )}
         </form>
       ) : (
-        <p className="banter-signin">Sign in on the Trophy Room page to join the banter.</p>
+        <p className="banter-signin">
+          <Link className="hint-link" to="/signin">Sign in</Link> to join the banter.
+        </p>
       )}
     </div>
   );
