@@ -3718,3 +3718,7 @@ a {
     font-size: 1.05rem;
   }
 }
+
+.tournament.pending {
+  scroll-margin-top: 5.5rem;
+}

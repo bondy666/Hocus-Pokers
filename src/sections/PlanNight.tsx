@@ -22,6 +22,9 @@ export const prettyDate = (s: string) =>
     year: "numeric",
   });
 
+// Opens the Game Nights screen scrolled to the night, with its live roster.
+const NIGHT_URL = "https://hocuspokers.com/nights";
+
 function buildWhatsAppText(d: PlanningDate): string {
   const players = d.voters.map((v) => v.name || v.email.split("@")[0]);
   const lines = [
@@ -33,7 +36,13 @@ function buildWhatsAppText(d: PlanningDate): string {
   if (d.venue) lines.push(`📍 ${d.venue}`);
   lines.push("", `👥 Players (${players.length}):`);
   players.forEach((p) => lines.push(`• ${p}`));
-  lines.push("", "Bring Cash. ♠️♥️♣️♦️");
+  lines.push(
+    "",
+    "⏰ Any late registrations to expect? Let us know, or add yourself in the app:",
+    `${NIGHT_URL}#night-${d.date}`,
+    "",
+    "Bring Cash. ♠️♥️♣️♦️"
+  );
   return lines.join("\n");
 }
 

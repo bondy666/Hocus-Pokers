@@ -719,7 +719,7 @@ export function PendingNight({
   };
 
   return (
-    <li className="tournament pending">
+    <li className="tournament pending" id={`night-${night.date}`}>
       <div className="tournament-main">
         <div className="tournament-top">
           <span className="status status-upcoming" style={{ whiteSpace: "nowrap" }}>
