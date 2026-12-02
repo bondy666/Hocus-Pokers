@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { useClub } from "../ClubContext.ts";
 import type { Tournament } from "../data.ts";
 import { getPlanning, type PlanningDate } from "../api.ts";
+import InstallPrompt from "../components/InstallPrompt.tsx";
 import Planner, { iso, prettyDate } from "./PlanNight.tsx";
 import { GameCard, PendingNight, buildVenueBook, nightIsOver } from "./Tournaments.tsx";
 
@@ -145,6 +146,7 @@ export default function GameNights() {
   const hasUpcoming = lockedLater.length > 0 || upcomingGames.length > 0;
 
   return (
+    <>
     <section className="section felt" id="nights">
       <div className="section-inner">
         <h2 className="section-title">Game Nights</h2>
@@ -228,5 +230,7 @@ export default function GameNights() {
         </div>
       </div>
     </section>
+    <InstallPrompt />
+    </>
   );
 }
