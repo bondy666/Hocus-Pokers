@@ -41,6 +41,8 @@ function buildWhatsAppText(d: PlanningDate): string {
     "⏰ Any late entries? Register here:",
     `${NIGHT_URL}#night-${d.date}`,
     "",
+    "First-time sign-in? p/w = <hocus pokers club pw>",
+    "",
     "Bring Cash. ♠️♥️♣️♦️"
   );
   return lines.join("\n");
