@@ -1,7 +1,6 @@
-import { useMemo, useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Link } from "react-router-dom";
 import { gbp, winnerName, type Tournament, type TournamentStatus, type Member } from "../data.ts";
-import { useClub } from "../ClubContext.ts";
 import {
   updateTournament,
   deleteTournament,
@@ -11,22 +10,22 @@ import {
   recordResult,
   updateResult,
   getResults,
-  getPlanning,
   startPlanningGame,
   addPlanningPlayer,
   removePlanningPlayer,
+  removeDate,
   type NewTournament,
   type ResultRow,
   type PlanningDate,
 } from "../api.ts";
 import TournamentPhotos from "../components/TournamentPhotos.tsx";
-
-const order: Record<TournamentStatus, number> = { live: 0, upcoming: 1, complete: 2 };
+import ResultsTable from "../components/ResultsTable.tsx";
+import { shareOnWhatsApp, estimatedPrizePool, GAMES_PER_NIGHT } from "./PlanNight.tsx";
 
 const statusLabel: Record<TournamentStatus, string> = {
   live: "Live now",
   upcoming: "Upcoming",
-  complete: "Complete",
+  complete: "Finished",
 };
 
 const formatDate = (iso: string): string =>
@@ -36,7 +35,7 @@ const formatDate = (iso: string): string =>
     year: "numeric",
   });
 
-type VenueBook = {
+export type VenueBook = {
   /** Distinct venue names previously used, most recent first. */
   options: string[];
   /** Lookup of the most recently used address for a given venue (lower-cased key). */
@@ -45,7 +44,7 @@ type VenueBook = {
 
 // Builds a list of previously-used venues and the address last associated with each
 // so the editor can suggest venue names and auto-fill the matching address.
-function buildVenueBook(tournaments: Tournament[]): VenueBook {
+export function buildVenueBook(tournaments: Tournament[]): VenueBook {
   const names = new Map<string, string>();
   const addressByVenue = new Map<string, string>();
   const recentFirst = [...tournaments].sort((a, b) => (a.date < b.date ? 1 : -1));
@@ -94,7 +93,7 @@ const bulletCost = (t: Tournament): number =>
   t.buyIn && t.buyIn > 0 ? t.buyIn : 10;
 
 // A night is "over" from 5am the morning after the game date.
-const nightIsOver = (date: string): boolean => {
+export const nightIsOver = (date: string): boolean => {
   const cutoff = new Date(`${date}T05:00:00`);
   cutoff.setDate(cutoff.getDate() + 1);
   return Date.now() >= cutoff.getTime();
@@ -214,7 +213,7 @@ function ResultEditor({
         </button>
       </div>
       <div className="result-editor-row">
-        <span className="re-label">Bullets</span>
+        <span className="re-label" title="Each buy-in or rebuy is one “bullet”">Buy-ins</span>
         <div className="re-stepper">
           <button type="button" onClick={() => changeBullets(Math.max(1, bullets - 1))} disabled={busy}>
             −
@@ -224,7 +223,7 @@ function ResultEditor({
             +
           </button>
         </div>
-        <span className="re-buyin">= {gbp(buyInTotal)} <small>({gbp(perBullet)}/bullet)</small></span>
+        <span className="re-buyin">= {gbp(buyInTotal)} <small>({gbp(perBullet)} each)</small></span>
         {autoSaveBullets && (bulletSaves > 0 || bulletsSaved) && (
           <span className="re-autosave">{bulletSaves > 0 ? "Saving…" : "✓ Saved"}</span>
         )}
@@ -268,7 +267,9 @@ function ResultEditor({
           onChange={(e) => setWinnings(e.target.value === "" ? NaN : Number(e.target.value))}
           disabled={busy}
         />
-        <span className={`re-net ${net >= 0 ? "pos" : "neg"}`}>Net {gbp(net)}</span>
+        <span className={`re-net ${net >= 0 ? "pos" : "neg"}`}>
+          {net >= 0 ? "Profit" : "Loss"} {gbp(Math.abs(net))}
+        </span>
       </div>
       {error && <p className="admin-note err">{error}</p>}
       <div className="result-editor-actions">
@@ -289,11 +290,14 @@ function GameRoster({
   members,
   canWrite,
   refresh,
+  reloadKey,
 }: {
   tournament: Tournament;
   members: Member[];
   canWrite: boolean;
   refresh: () => Promise<void>;
+  /** Bumped by the parent when results change elsewhere (the results table). */
+  reloadKey: number;
 }) {
   const confirmedIds = tournament.confirmedPlayerIds ?? [];
   const confirmed = confirmedIds
@@ -317,7 +321,7 @@ function GameRoster({
 
   useEffect(() => {
     void loadResults();
-  }, [loadResults]);
+  }, [loadResults, reloadKey]);
 
   const resultFor = (memberId: string) =>
     results.find((r) => String(r.user_id) === memberId);
@@ -327,7 +331,9 @@ function GameRoster({
     if (confirmed.length === 0) return null;
     return (
       <div className="confirmed-players">
-        <span className="confirmed-label">Confirmed players ({confirmed.length})</span>
+        <span className="confirmed-label">
+          {tournament.status === "complete" ? "Players" : "Confirmed players"} ({confirmed.length})
+        </span>
         <ul className="player-badges">
           {confirmed.map((m) => {
             const card = cardFor(`${tournament.id}:${m.id}`);
@@ -434,7 +440,9 @@ function GameRoster({
     <div className="confirmed-players game-roster">
       <span className="confirmed-label">
         Players ({confirmed.length}){" "}
-        <small className="roster-hint">tap a player to record bullets, place &amp; winnings</small>
+        <small className="roster-hint">
+          tap a player to record their buy-ins, finishing place &amp; winnings
+        </small>
       </span>
       {confirmed.length > 0 && (
         <ul className="player-badges">
@@ -463,8 +471,8 @@ function GameRoster({
                   {bullets >= 1 && (
                     <span
                       className="badge-bullets"
-                      title={`${bullets} bullet${bullets === 1 ? "" : "s"}`}
-                      aria-label={`${bullets} bullet${bullets === 1 ? "" : "s"}`}
+                      title={`${bullets} buy-in${bullets === 1 ? "" : "s"}`}
+                      aria-label={`${bullets} buy-in${bullets === 1 ? "" : "s"}`}
                     >
                       {"\uD83C\uDFAF".repeat(bullets)}
                     </span>
@@ -617,9 +625,9 @@ function NewGameButton({
 }
 
 // A locked-in planning night that hasn't started yet. Shows the agreed players
-// (editable before the night) and a "Start game" button that lights up on the
-// day of the tournament.
-function PendingNight({
+// (late joiners can still be added) and a "Start game" button that lights up
+// on the day of the tournament.
+export function PendingNight({
   night,
   members,
   isToday,
@@ -632,6 +640,7 @@ function PendingNight({
   isToday: boolean;
   canWrite: boolean;
   onStart: () => Promise<void>;
+  /** Reload the planner after the roster changes or the night is cancelled. */
   onRosterChange: () => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
@@ -694,6 +703,21 @@ function PendingNight({
     }
   };
 
+  const cancelNight = async () => {
+    if (!confirm("Cancel this locked-in night? Other planned nights and proposed dates will stay.")) {
+      return;
+    }
+    try {
+      setBusy(true);
+      setError(null);
+      await removeDate(night.id);
+      await onRosterChange();
+    } catch (e: any) {
+      setError(e.message || "Couldn't cancel the night");
+      setBusy(false);
+    }
+  };
+
   return (
     <li className="tournament pending">
       <div className="tournament-main">
@@ -704,10 +728,19 @@ function PendingNight({
           <span className="tournament-date">{formatDate(night.date)}</span>
         </div>
         <h3 className="tournament-name">{night.name || "Poker Night"}</h3>
-        <p className="tournament-venue">{night.venue || "The Card Room, Ealing"}</p>
+        <p className="tournament-venue">
+          {night.host ? (
+            <>
+              <span aria-hidden>🏠</span> Hosted by <strong>{night.host}</strong>
+              {night.venue ? ` — ${night.venue}` : ""}
+            </>
+          ) : (
+            night.venue || "The Card Room, Ealing"
+          )}
+        </p>
         <div className="confirmed-players">
           <span className="confirmed-label">
-            Agreed players ({night.voters.length})
+            Who's playing ({night.voters.length})
           </span>
           {night.voters.length > 0 && (
             <ul className="player-badges">
@@ -754,8 +787,14 @@ function PendingNight({
             </div>
           )}
         </div>
-        {canWrite && (
-          <div className="tournament-admin">
+        {night.voters.length > 0 && (
+          <p className="pending-estimate">
+            Prize pool of at least <strong>{gbp(estimatedPrizePool(night.voters.length))}</strong>{" "}
+            expected over {GAMES_PER_NIGHT} games.
+          </p>
+        )}
+        <div className="tournament-admin">
+          {canWrite && (
             <button
               type="button"
               className="btn-save start-game"
@@ -763,231 +802,216 @@ function PendingNight({
               disabled={busy || !isToday}
               title={isToday ? "Start the first game" : "Lights up on game day"}
             >
-              {busy ? "Starting…" : "Start game"}
+              {busy ? "Working…" : "Start game"}
             </button>
-            {!isToday && (
-              <span className="start-hint">Starts on {formatDate(night.date)}</span>
-            )}
-          </div>
-        )}
+          )}
+          <button type="button" className="btn-whatsapp" onClick={() => shareOnWhatsApp(night)}>
+            <span aria-hidden>💬</span> Share on WhatsApp
+          </button>
+          <button type="button" className="btn-danger" onClick={cancelNight} disabled={busy}>
+            Cancel night
+          </button>
+        </div>
+        <p className="start-hint">
+          {!canWrite ? (
+            <>
+              <Link className="hint-link" to="/signin">Sign in</Link> on the day to start the game
+              and record results.
+            </>
+          ) : isToday ? (
+            "It's game day — press Start game when the cards are in the air."
+          ) : (
+            `The Start game button lights up on ${formatDate(night.date)}.`
+          )}
+        </p>
       </div>
       {error && <p className="admin-note err">{error}</p>}
     </li>
   );
 }
 
-export default function Tournaments() {
-  const { members, tournaments, user, refresh } = useClub();
-  const canWrite = !!user && user.canWrite !== false;
-  const [editingId, setEditingId] = useState<string | null>(null);
+// One game as a card: status, name, venue, headline numbers, the player
+// roster and photos. Signed-in members also get the organiser controls (edit,
+// start the next game, results table, delete).
+export function GameCard({
+  tournament: t,
+  members,
+  canWrite,
+  refresh,
+  venueBook,
+  todayIso,
+  isFirstOfNight,
+  isLatestOfNight,
+}: {
+  tournament: Tournament;
+  members: Member[];
+  canWrite: boolean;
+  /** Reload the club data (and the planner) after a change. */
+  refresh: () => Promise<void>;
+  venueBook: VenueBook;
+  todayIso: string;
+  /** The first game of its night is the trophy game. */
+  isFirstOfNight: boolean;
+  /** Only the latest game of a night offers "Start game" for the next one. */
+  isLatestOfNight: boolean;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [showResults, setShowResults] = useState(false);
+  const [resultsVersion, setResultsVersion] = useState(0);
 
-  // Locked-in nights that haven't been started yet (fetched from the planner).
-  const [pending, setPending] = useState<PlanningDate[]>([]);
-  const loadPending = useCallback(async () => {
-    try {
-      const dates = await getPlanning();
-      setPending(dates.filter((d) => d.locked));
-    } catch {
-      /* planner is best-effort here; ignore load failures */
-    }
-  }, []);
-  useEffect(() => {
-    void loadPending();
-  }, [loadPending]);
+  if (editing) {
+    return (
+      <li className="tournament editing">
+        <EditTournament
+          tournament={t}
+          members={members}
+          venueBook={venueBook}
+          refresh={refresh}
+          onDone={async () => {
+            setEditing(false);
+            await refresh();
+          }}
+          onCancel={() => setEditing(false)}
+        />
+      </li>
+    );
+  }
 
-  const todayIso = useMemo(() => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  }, []);
-
-  // Book of previously-used venues and the address last associated with each,
-  // used to autocomplete the venue name and auto-fill its address when editing.
-  const venueBook = useMemo(() => buildVenueBook(tournaments), [tournaments]);
-
-  const idNum = (id: string) => {
-    const m = id.match(/\d+/g);
-    return m ? Number(m.join("")) : 0;
-  };
-
-  // The first game of each night (lowest id on that date) is the trophy game.
-  const firstGameIds = useMemo(() => {
-    const firstByDate = new Map<string, { id: string; n: number }>();
-    for (const t of tournaments) {
-      const n = idNum(t.id);
-      const cur = firstByDate.get(t.date);
-      if (!cur || n < cur.n) firstByDate.set(t.date, { id: t.id, n });
-    }
-    return new Set([...firstByDate.values()].map((v) => v.id));
-  }, [tournaments]);
-
-  // The latest game of each night (highest id on that date) — the only one that
-  // offers a "Start game" button to kick off the next game once it's finished.
-  const latestGameIds = useMemo(() => {
-    const latestByDate = new Map<string, { id: string; n: number }>();
-    for (const t of tournaments) {
-      const n = idNum(t.id);
-      const cur = latestByDate.get(t.date);
-      if (!cur || n > cur.n) latestByDate.set(t.date, { id: t.id, n });
-    }
-    return new Set([...latestByDate.values()].map((v) => v.id));
-  }, [tournaments]);
-
-  const sorted = [...tournaments].sort((a, b) => {
-    if (order[a.status] !== order[b.status]) return order[a.status] - order[b.status];
-    return a.date < b.date ? 1 : -1;
-  });
+  // A live game on a past night is one that's been reopened for corrections.
+  const reopened = t.status === "live" && t.date < todayIso && nightIsOver(t.date);
+  const canStartNext = t.date === todayIso && t.status === "complete" && isLatestOfNight;
 
   return (
-    <section className="section felt" id="tournaments">
-      <div className="section-inner">
-        <h2 className="section-title">Tournaments</h2>
-        <p className="section-sub">Live, upcoming and settled — the full felt calendar.</p>
-
-        <ul className="tournament-list">
-          {pending.map((night) => (
-            <PendingNight
-              key={`plan-${night.id}`}
-              night={night}
-              members={members}
-              isToday={night.date === todayIso}
-              canWrite={canWrite}
-              onStart={async () => {
-                await refresh();
-                await loadPending();
-              }}
-              onRosterChange={loadPending}
-            />
-          ))}
-          {sorted.map((t) =>
-            editingId === t.id ? (
-              <li className="tournament editing" key={t.id}>
-                <EditTournament
-                  tournament={t}
-                  members={members}
-                  venueBook={venueBook}
-                  refresh={refresh}
-                  onDone={async () => {
-                    setEditingId(null);
-                    await refresh();
-                  }}
-                  onCancel={() => setEditingId(null)}
-                />
-              </li>
-            ) : (
-              <li className="tournament" key={t.id}>
-                <div className="tournament-main">
-                  <div className="tournament-top">
-                    {/* Fix 3: whiteSpace nowrap prevents status text from wrapping */}
-                    <span className={`status status-${t.status}`} style={{ whiteSpace: "nowrap" }}>
-                      {t.status === "live" && <span className="live-dot" />}
-                      {statusLabel[t.status]}
-                    </span>
-                    <span className="tournament-date">{formatDate(t.date)}</span>
-                  </div>
-                  <h3 className="tournament-name">
-                    {firstGameIds.has(t.id) && (
-                      <span className="trophy-icon" title="Trophy game — first game of the night">
-                        🏆{" "}
-                      </span>
-                    )}
-                    {t.name}
-                  </h3>
-                  <p className="tournament-venue">{t.venue}</p>
-                  {t.address && <p className="tournament-address">📍 {t.address}</p>}
-                  {canWrite && (
-                    <div className="tournament-admin">
-                      <button
-                        type="button"
-                        className="btn-ghost"
-                        onClick={() => setEditingId(t.id)}
-                      >
-                        Edit
-                      </button>
-                      {t.date === todayIso &&
-                        t.status === "complete" &&
-                        latestGameIds.has(t.id) && (
-                          <NewGameButton
-                            id={t.id}
-                            refresh={async () => {
-                              await refresh();
-                              await loadPending();
-                            }}
-                            label="Start game"
-                            title="Start the next game of the night"
-                          />
-                        )}
-                      {/* A live game on a past night is one that's been reopened:
-                          offer to add further games played that night. */}
-                      {t.status === "live" && t.date < todayIso && (
-                        <NewGameButton
-                          id={t.id}
-                          refresh={async () => {
-                            await refresh();
-                            await loadPending();
-                          }}
-                          label="+ Add extra game"
-                          busyLabel="Adding…"
-                          className="btn-ghost"
-                          confirmMessage={`Add another game played on ${formatDate(t.date)}? It copies this game's players, ready for you to record the results.`}
-                          title="Add another game that was played on this night"
-                        />
-                      )}
-                      {!nightIsOver(t.date) && t.status !== "complete" && (
-                        <DeleteButton id={t.id} name={t.name} refresh={refresh} />
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                <div className="tournament-meta">
-                  <div>
-                    <span className="tm-value">{t.players}</span>
-                    <span className="tm-label">Players</span>
-                  </div>
-                  <div>
-                    <span className="tm-value">{gbp(t.prizePool)}</span>
-                    <span className="tm-label">Prize pool</span>
-                  </div>
-                  <div>
-                    <span className="tm-value">
-                      {t.status === "complete" && t.winnerId ? (
-                        <Link className="player-link" to={`/player/${t.winnerId}`}>
-                          {winnerName(members, t.winnerId)}
-                        </Link>
-                      ) : t.status === "complete" ? (
-                        winnerName(members, t.winnerId)
-                      ) : (
-                        "—"
-                      )}
-                    </span>
-                    <span className="tm-label">Winner</span>
-                  </div>
-                  {t.hostId && (
-                    <div>
-                      <span className="tm-value">
-                        <Link className="player-link" to={`/player/${t.hostId}`}>
-                          {winnerName(members, t.hostId)}
-                        </Link>
-                      </span>
-                      <span className="tm-label">Host</span>
-                    </div>
-                  )}
-                </div>
-
-                <GameRoster
-                  tournament={t}
-                  members={members}
-                  canWrite={canWrite}
-                  refresh={refresh}
-                />
-
-                <TournamentPhotos tournamentId={t.id} />
-              </li>
-            )
+    <li className="tournament">
+      <div className="tournament-main">
+        <div className="tournament-top">
+          <span className={`status status-${t.status}`} style={{ whiteSpace: "nowrap" }}>
+            {t.status === "live" && <span className="live-dot" />}
+            {reopened ? "Reopened" : statusLabel[t.status]}
+          </span>
+          <span className="tournament-date">{formatDate(t.date)}</span>
+          {isFirstOfNight && (
+            <span
+              className="trophy-tag"
+              title="The first game of the night. It counts towards the leaderboard when 6 or more members play."
+            >
+              🏆 Trophy game
+            </span>
           )}
-        </ul>
+        </div>
+        <h3 className="tournament-name">{t.name}</h3>
+        <p className="tournament-venue">{t.venue}</p>
+        {t.address && <p className="tournament-address">📍 {t.address}</p>}
+        {canWrite && (
+          <div className="tournament-admin">
+            {canStartNext && (
+              <NewGameButton
+                id={t.id}
+                refresh={refresh}
+                label="Start next game"
+                title="Start the next game of the night with the same players"
+              />
+            )}
+            <button type="button" className="btn-ghost" onClick={() => setEditing(true)}>
+              Edit details
+            </button>
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={() => setShowResults((s) => !s)}
+              title="See every result for this game in a table, and correct or delete one"
+            >
+              {showResults ? "Hide results table" : "Results table"}
+            </button>
+            {/* A reopened game: offer to add further games played that night. */}
+            {t.status === "live" && t.date < todayIso && (
+              <NewGameButton
+                id={t.id}
+                refresh={refresh}
+                label="+ Add extra game"
+                busyLabel="Adding…"
+                className="btn-ghost"
+                confirmMessage={`Add another game played on ${formatDate(t.date)}? It copies this game's players, ready for you to record the results.`}
+                title="Add another game that was played on this night"
+              />
+            )}
+            {t.status !== "complete" && (
+              <DeleteButton id={t.id} name={t.name} refresh={refresh} />
+            )}
+          </div>
+        )}
+        {canWrite && canStartNext && (
+          <p className="start-hint">Playing another? Start next game copies tonight's players.</p>
+        )}
+        {canWrite && reopened && (
+          <p className="start-hint">
+            Reopened for corrections — press Finish game again when you're done.
+          </p>
+        )}
+        {!canWrite && t.status === "live" && (
+          <p className="start-hint">
+            <Link className="hint-link" to="/signin">Sign in</Link> to record buy-ins and results.
+          </p>
+        )}
       </div>
-    </section>
+
+      <div className="tournament-meta">
+        <div>
+          <span className="tm-value">{t.players}</span>
+          <span className="tm-label">Players</span>
+        </div>
+        <div>
+          <span className="tm-value">{gbp(t.prizePool)}</span>
+          <span className="tm-label">Prize pool</span>
+        </div>
+        <div>
+          <span className="tm-value">
+            {t.status === "complete" && t.winnerId ? (
+              <Link className="player-link" to={`/player/${t.winnerId}`}>
+                {winnerName(members, t.winnerId)}
+              </Link>
+            ) : t.status === "complete" ? (
+              winnerName(members, t.winnerId)
+            ) : (
+              "—"
+            )}
+          </span>
+          <span className="tm-label">Winner</span>
+        </div>
+        {t.hostId && (
+          <div>
+            <span className="tm-value">
+              <Link className="player-link" to={`/player/${t.hostId}`}>
+                {winnerName(members, t.hostId)}
+              </Link>
+            </span>
+            <span className="tm-label">Host</span>
+          </div>
+        )}
+      </div>
+
+      <GameRoster
+        tournament={t}
+        members={members}
+        canWrite={canWrite}
+        refresh={refresh}
+        reloadKey={resultsVersion}
+      />
+
+      {canWrite && showResults && (
+        <div className="game-results">
+          <ResultsTable
+            tournamentId={t.id}
+            onChanged={async () => {
+              setResultsVersion((v) => v + 1);
+              await refresh();
+            }}
+          />
+        </div>
+      )}
+
+      <TournamentPhotos tournamentId={t.id} />
+    </li>
   );
 }
 

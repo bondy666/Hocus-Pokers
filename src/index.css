@@ -99,28 +99,6 @@ a {
   align-items: center;
 }
 
-.nav-toggle {
-  display: none;
-  flex-direction: column;
-  justify-content: center;
-  gap: 5px;
-  width: 44px;
-  height: 40px;
-  padding: 0 10px;
-  background: rgba(247, 239, 220, 0.08);
-  border: 1px solid var(--gold-400);
-  border-radius: 10px;
-  cursor: pointer;
-}
-
-.nav-toggle-bar {
-  display: block;
-  height: 2px;
-  width: 100%;
-  background: var(--cream-100);
-  border-radius: 2px;
-}
-
 .nav-btn {
   color: var(--cream-100);
   font-size: 0.8rem;
@@ -145,31 +123,6 @@ a {
   color: var(--ink-900);
   background: var(--gold-400);
   border-color: var(--gold-300);
-}
-
-@media (max-width: 860px) {
-  .topbar {
-    flex-wrap: wrap;
-  }
-  .nav-toggle {
-    display: flex;
-  }
-  .topnav {
-    display: none;
-    flex-basis: 100%;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.4rem;
-    margin-top: 0.6rem;
-  }
-  .topnav.open {
-    display: flex;
-  }
-  .nav-btn {
-    text-align: center;
-    padding: 0.7rem 0.8rem;
-    font-size: 0.9rem;
-  }
 }
 
 /* ---------- hero ---------- */
@@ -3310,4 +3263,458 @@ a {
 .confirm-check input {
   width: auto;
   margin: 0;
+}
+
+/* ==========================================================================
+   Simplified five-screen layout
+   ========================================================================== */
+
+/* ----- top bar: sign-in / account button ----- */
+.account-btn {
+  flex-shrink: 0;
+  color: var(--ink-900);
+  background: var(--gold-400);
+  border: 1px solid var(--gold-300);
+  border-radius: 999px;
+  padding: 0.42rem 0.95rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  transition: background 0.15s;
+}
+.account-btn:hover {
+  background: var(--gold-300);
+}
+.account-btn.signed-in {
+  color: var(--cream-100);
+  background: rgba(247, 239, 220, 0.06);
+  border-color: rgba(216, 181, 63, 0.45);
+  max-width: 11rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.account-btn.signed-in:hover {
+  background: rgba(216, 181, 63, 0.16);
+}
+
+/* ----- shown when the club records can't be reached ----- */
+.offline-banner {
+  margin: 0;
+  padding: 0.7rem 1rem;
+  text-align: center;
+  font-size: 0.9rem;
+  color: var(--ink-900);
+  background: var(--gold-300);
+  border-bottom: 1px solid var(--gold-500);
+}
+
+/* ----- phones: the five screens as a bar along the bottom ----- */
+.tabbar {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  .topnav {
+    display: none;
+  }
+  .app {
+    padding-bottom: calc(4.2rem + env(safe-area-inset-bottom, 0px));
+  }
+  .tabbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    padding: 0.3rem 0.2rem calc(0.3rem + env(safe-area-inset-bottom, 0px));
+    background: rgba(6, 53, 31, 0.96);
+    backdrop-filter: blur(8px);
+    border-top: 1px solid rgba(201, 162, 39, 0.5);
+  }
+  .tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.1rem;
+    padding: 0.35rem 0.1rem;
+    border-radius: 10px;
+    color: var(--cream-200);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+  .tab-icon {
+    font-size: 1.3rem;
+    line-height: 1.2;
+  }
+  .tab.active {
+    color: var(--gold-300);
+    background: rgba(216, 181, 63, 0.16);
+  }
+}
+
+/* A link inside a hint or banner — inherits the hint's colour. */
+.hint-link {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ----- home: what's on now ----- */
+.now-panel {
+  max-width: 560px;
+  margin: clamp(1.6rem, 4vw, 2.4rem) auto 0;
+  padding: 1.4rem 1.4rem 1.6rem;
+  background: linear-gradient(180deg, var(--cream-100), var(--cream-200));
+  border: 1px solid var(--gold-400);
+  border-top: 5px solid var(--gold-500);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.now-panel.live {
+  border-top-color: var(--red-card);
+}
+.now-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-700);
+}
+.now-panel.live .now-kicker {
+  color: var(--red-card);
+}
+.now-panel.live .live-dot {
+  background: var(--red-card);
+}
+.now-title {
+  margin-top: 0.4rem;
+  font-size: clamp(1.3rem, 4vw, 1.7rem);
+  color: var(--felt-800);
+}
+.now-detail {
+  margin: 0.45rem 0 0;
+  color: var(--ink-700);
+}
+.now-btn {
+  display: inline-block;
+  margin-top: 1rem;
+  padding: 0.75rem 1.6rem;
+  border-radius: 999px;
+  background: var(--felt-700);
+  color: var(--cream-100);
+  font-weight: 700;
+  font-size: 1rem;
+  box-shadow: 0 0 0 1px var(--gold-400);
+  transition: background 0.15s;
+}
+.now-btn:hover {
+  background: var(--felt-600);
+}
+
+/* ----- home: first-visit guide (also reused on Rules & Info) ----- */
+.guide {
+  max-width: 860px;
+  margin: 1.4rem auto 0;
+  padding: 1.1rem 1.2rem 1.2rem;
+  text-align: left;
+  background: rgba(247, 239, 220, 0.08);
+  border: 1px dashed rgba(216, 181, 63, 0.6);
+  border-radius: var(--radius);
+  color: var(--cream-100);
+}
+.guide-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.9rem;
+}
+.guide-title {
+  font-size: 1.1rem;
+  color: var(--gold-300);
+}
+.guide-close {
+  background: transparent;
+  border: 1px solid rgba(216, 181, 63, 0.5);
+  border-radius: 999px;
+  color: var(--cream-100);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.3rem 0.8rem;
+  cursor: pointer;
+}
+.guide-close:hover {
+  background: rgba(216, 181, 63, 0.16);
+}
+.guide-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.9rem;
+}
+.guide-step {
+  position: relative;
+  padding: 0.1rem 0 0 2.5rem;
+  color: var(--cream-100);
+  text-align: left;
+}
+.guide-step p {
+  margin: 0.25rem 0 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--cream-300);
+}
+.guide-num {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1.9rem;
+  height: 1.9rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--gold-400);
+  color: var(--ink-900);
+  font-family: "Cinzel", serif;
+  font-weight: 700;
+}
+.guide-foot {
+  margin: 0.9rem 0 0;
+  font-size: 0.85rem;
+  font-style: italic;
+  color: var(--cream-300);
+}
+
+.home-lower {
+  padding-top: 0;
+}
+.home-lower .section-inner {
+  max-width: 760px;
+}
+.home-link {
+  display: inline-block;
+  margin-top: 0.9rem;
+  font-weight: 700;
+  color: var(--felt-700);
+}
+.home-link:hover {
+  text-decoration: underline;
+}
+.home-venue {
+  margin-top: 26px;
+}
+
+/* ----- game nights ----- */
+.gn-block {
+  margin-top: 2.4rem;
+  scroll-margin-top: 5.5rem;
+}
+#members,
+#notifications {
+  scroll-margin-top: 5.5rem;
+}
+.gn-heading {
+  font-family: "Cinzel", serif;
+  font-size: 1.25rem;
+  color: var(--gold-300);
+  margin: 0 0 0.9rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid rgba(216, 181, 63, 0.3);
+}
+.gn-empty {
+  margin: 0;
+  color: var(--cream-300);
+  font-style: italic;
+}
+.gn-night + .gn-night {
+  margin-top: 1.6rem;
+}
+.gn-night-date {
+  display: flex;
+  align-items: baseline;
+  gap: 0.7rem;
+  flex-wrap: wrap;
+  margin: 0 0 0.6rem;
+  font-family: "Inter", system-ui, sans-serif;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--cream-100);
+}
+.gn-night-count {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--cream-300);
+}
+.gn-more {
+  margin-top: 1.2rem;
+  text-align: center;
+}
+.btn-more {
+  background: rgba(247, 239, 220, 0.06);
+  border: 1px solid rgba(216, 181, 63, 0.5);
+  border-radius: 999px;
+  color: var(--cream-100);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  padding: 0.55rem 1.3rem;
+  cursor: pointer;
+}
+.btn-more:hover {
+  background: rgba(216, 181, 63, 0.16);
+}
+
+.step-list {
+  margin: 0 0 0.5rem;
+  padding-left: 1.3rem;
+  color: var(--cream-100);
+  line-height: 1.6;
+}
+.step-list li::marker {
+  color: var(--gold-300);
+  font-weight: 700;
+}
+.step-hint {
+  margin: 0 0 1.1rem;
+  font-size: 0.88rem;
+  color: var(--cream-300);
+}
+
+.vote-tally {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink-700);
+  white-space: nowrap;
+}
+.pending-estimate {
+  margin: 0.5rem 0 0;
+  font-size: 0.85rem;
+  color: var(--ink-700);
+}
+.trophy-tag {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ink-700);
+  background: rgba(201, 162, 39, 0.22);
+  border: 1px solid var(--gold-400);
+  border-radius: 999px;
+  padding: 0.18rem 0.6rem;
+  white-space: nowrap;
+}
+.game-results {
+  flex-basis: 100%;
+  min-width: 0;
+}
+.results-empty {
+  margin: 0.4rem 0;
+  font-size: 0.88rem;
+  font-style: italic;
+  color: var(--ink-700);
+}
+
+/* ----- the cage: money / hall of fame tabs ----- */
+.tabs {
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-top: 1.4rem;
+  padding: 0 1rem;
+}
+.tab-btn {
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--cream-100);
+  background: rgba(247, 239, 220, 0.06);
+  border: 1px solid rgba(216, 181, 63, 0.45);
+  border-radius: 999px;
+  padding: 0.6rem 1.3rem;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.tab-btn:hover {
+  background: rgba(216, 181, 63, 0.16);
+}
+.tab-btn.active {
+  color: var(--ink-900);
+  background: var(--gold-400);
+  border-color: var(--gold-300);
+}
+
+/* ----- rules & info ----- */
+.info-block {
+  max-width: 860px;
+  margin: 2.2rem auto 0;
+  scroll-margin-top: 5.5rem;
+}
+.info-text {
+  margin: 0.8rem 0 0;
+  color: var(--cream-100);
+  line-height: 1.6;
+}
+.glossary {
+  margin: 0;
+}
+.glossary-row {
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  gap: 1rem;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid rgba(216, 181, 63, 0.18);
+}
+.glossary-row dt {
+  font-weight: 700;
+  color: var(--gold-300);
+}
+.glossary-row dd {
+  margin: 0;
+  color: var(--cream-100);
+  line-height: 1.5;
+}
+
+/* ----- sign-in page ----- */
+.signin-note {
+  margin-top: 0.9rem;
+}
+.signin-or {
+  margin: 1.2rem 0 0.6rem;
+}
+.signin-links {
+  margin: 1.1rem 0 0;
+  padding-left: 1.2rem;
+  color: var(--cream-100);
+  line-height: 1.7;
+  text-align: left;
+}
+.signin-links a {
+  font-weight: 700;
+  color: var(--gold-300);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+@media (max-width: 720px) {
+  .guide-steps {
+    grid-template-columns: 1fr;
+  }
+  .glossary-row {
+    grid-template-columns: 1fr;
+    gap: 0.2rem;
+  }
+  .brand {
+    font-size: 1.05rem;
+  }
 }

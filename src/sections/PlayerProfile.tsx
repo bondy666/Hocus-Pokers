@@ -82,8 +82,8 @@ export default function PlayerProfile() {
   return (
     <section className="section" id="player">
       <div className="section-inner">
-        <Link to="/members" className="back-link">
-          ‹ Back to members
+        <Link to="/players" className="back-link">
+          ‹ Back to players
         </Link>
         <h2 className="section-title">{name}</h2>
         {member && (

@@ -387,9 +387,9 @@ const loginPrompt: Record<AuthProvider, string> = {
   aad: "select_account",
 };
 
-// Where to land after a successful sign-in. Defaults to /admin, but callers can
-// pass a different app path (e.g. "/plan") so users return to where they were.
-export const loginUrl = (provider: AuthProvider, redirectTo: string = "/admin"): string =>
+// Where to land after a successful sign-in. Defaults to the home page, but callers can
+// pass a different app path (e.g. "/nights") so users return to where they were.
+export const loginUrl = (provider: AuthProvider, redirectTo: string = "/"): string =>
   `${API_BASE}/.auth/login/${provider}?prompt=${loginPrompt[provider]}&post_login_redirect_uri=${encodeURIComponent(redirectTo)}`;
 
 export const logoutUrl = (): string =>
