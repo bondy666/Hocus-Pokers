@@ -23,13 +23,22 @@ export default function InstallPrompt() {
   // button even if the app looks installed, so it can be checked on a device.
   const preview = new URLSearchParams(window.location.search).get("install") === "1";
   const androidReady = useSyncExternalStore(subscribeInstallPrompt, canPromptInstall);
-  const [dismissed, setDismissed] = useState(() => {
+  // Whether ✕ had been tapped before this visit (reported in preview mode).
+  const [wasDismissed] = useState(() => {
     try {
-      if (preview) localStorage.removeItem(DISMISSED_KEY);
       return localStorage.getItem(DISMISSED_KEY) === "1";
     } catch {
       return false;
     }
+  });
+  const [dismissed, setDismissed] = useState(() => {
+    if (!preview) return wasDismissed;
+    try {
+      localStorage.removeItem(DISMISSED_KEY);
+    } catch {
+      /* nothing to forget */
+    }
+    return false;
   });
   const [showHelp, setShowHelp] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -49,6 +58,14 @@ export default function InstallPrompt() {
   const inApp = isInAppBrowser();
   if (!preview && (dismissed || onDevice || isInstalled())) return null;
   if (!preview && !androidReady && !ios && !android && !inApp) return null;
+
+  // In preview mode, say why the button would normally be hidden.
+  const hiddenBecause = [
+    wasDismissed && "✕ had been tapped on this browser before (now reset)",
+    onDevice && "the browser says the app is already installed on this device",
+    isInstalled() && "this is running as the installed app",
+    !androidReady && !ios && !android && !inApp && "this browser doesn’t support installing",
+  ].filter(Boolean);
 
   const dismiss = () => {
     setDismissed(true);
@@ -132,6 +149,15 @@ export default function InstallPrompt() {
             Got it
           </button>
         </div>
+      )}
+      {preview && (
+        <p className="install-diag">
+          {hiddenBecause.length
+            ? `Normally hidden: ${hiddenBecause.join("; ")}.`
+            : "Normally shown here."}{" "}
+          {androidReady ? "One-tap install available." : "No one-tap install offered."}
+          {inApp && " Opened inside another app."}
+        </p>
       )}
       <div className="install-bar">
         <button type="button" className="install-btn" onClick={onInstallClick}>

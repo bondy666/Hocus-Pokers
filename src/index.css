@@ -3810,3 +3810,14 @@ a {
   padding: 0.4rem 1rem;
   cursor: pointer;
 }
+.install-diag {
+  max-width: 18rem;
+  margin: 0;
+  padding: 0.5rem 0.7rem;
+  font-size: 0.78rem;
+  color: var(--ink-900);
+  background: var(--cream-100);
+  border: 1px dashed var(--gold-500);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+}
