@@ -15,9 +15,13 @@ const DISMISSED_KEY = "hp-install-dismissed";
 // how-to if the browser does not offer one), and a how-to on iPhone/iPad. It never shows inside the installed app, and goes
 // away once it's been dismissed or the app has been installed.
 export default function InstallPrompt() {
+  // Opening any page with ?install=1 forgets an earlier dismissal and shows the
+  // button even if the app looks installed, so it can be checked on a device.
+  const preview = new URLSearchParams(window.location.search).get("install") === "1";
   const androidReady = useSyncExternalStore(subscribeInstallPrompt, canPromptInstall);
   const [dismissed, setDismissed] = useState(() => {
     try {
+      if (preview) localStorage.removeItem(DISMISSED_KEY);
       return localStorage.getItem(DISMISSED_KEY) === "1";
     } catch {
       return false;
@@ -37,7 +41,8 @@ export default function InstallPrompt() {
 
   const ios = isIos();
   const android = isAndroid();
-  if (dismissed || onDevice || isInstalled() || (!androidReady && !ios && !android)) return null;
+  if (!preview && (dismissed || onDevice || isInstalled())) return null;
+  if (!preview && !androidReady && !ios && !android) return null;
 
   const dismiss = () => {
     setDismissed(true);
