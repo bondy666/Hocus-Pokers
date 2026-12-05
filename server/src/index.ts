@@ -309,6 +309,10 @@ function ensureLeaderboardView(): Promise<void> {
   return leaderboardViewReady;
 }
 
+// The day the manual games_played figures were frozen (v2.0 release). Every
+// confirmed game night from this date on is added on top of that baseline.
+const GAMES_BASELINE_DATE = "2026-06-28";
+
 async function loadMembers(): Promise<MemberDto[]> {
   if (!usingDb) return seedMembers;
 
@@ -340,19 +344,24 @@ async function loadMembers(): Promise<MemberDto[]> {
     users.recordset.map((u: any) => [u.id, u.games_played ?? null])
   );
 
-  // From today onwards, every game night (distinct played_on date) a member is
-  // confirmed for is added to their total automatically â€” one per night,
-  // regardless of how many games are played that night. The manual games_played
-  // value stays a frozen historical baseline; future attendance accrues on top.
-  // Members not on a night's confirmed roster don't get that night counted.
-  const confirmedNightsResult = await pool.request().query(`
-    SELECT c.user_id, COUNT(DISTINCT t.played_on) AS confirmed_nights
-    FROM dbo.tournament_confirmations c
-    JOIN dbo.tournaments t ON t.id = c.tournament_id
-    WHERE t.played_on >= CAST(SYSUTCDATETIME() AS DATE)
-    GROUP BY c.user_id
-  `);
-  const futureConfirmedNights = new Map<number, number>(
+  // Every game night (distinct played_on date) a member is confirmed for since
+  // the manual baseline was frozen is added to their total automatically â€” one
+  // per night, regardless of how many games are played that night. The manual
+  // games_played value stays a frozen historical baseline; attendance from
+  // GAMES_BASELINE_DATE onwards accrues on top. Nights still in the future
+  // don't count until they arrive, and members not on a night's confirmed
+  // roster don't get that night counted.
+  const confirmedNightsResult = await pool.request()
+    .input("BaselineDate", sql.Date, GAMES_BASELINE_DATE)
+    .query(`
+      SELECT c.user_id, COUNT(DISTINCT t.played_on) AS confirmed_nights
+      FROM dbo.tournament_confirmations c
+      JOIN dbo.tournaments t ON t.id = c.tournament_id
+      WHERE t.played_on >= @BaselineDate
+        AND t.played_on <= CAST(SYSUTCDATETIME() AS DATE)
+      GROUP BY c.user_id
+    `);
+  const confirmedNights = new Map<number, number>(
     confirmedNightsResult.recordset.map((row: any) => [row.user_id, Number(row.confirmed_nights)])
   );
 
@@ -376,7 +385,7 @@ async function loadMembers(): Promise<MemberDto[]> {
       joined: joinedById.get(r.id) ?? 0,
       netPnl: Number(r.net_pnl ?? 0),
       wins: Number(r.wins ?? 0),
-      games: Number(gamesById.get(r.id) ?? r.games ?? 0) + (futureConfirmedNights.get(r.id) ?? 0),
+      games: Number(gamesById.get(r.id) ?? r.games ?? 0) + (confirmedNights.get(r.id) ?? 0),
       trophies: trophiesByUser.get(r.id) ?? [],
     };
   });
