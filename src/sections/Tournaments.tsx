@@ -749,7 +749,7 @@ export function PendingNight({
                 return (
                   <li key={v.email} className="player-badge">
                     {v.name || v.email.split("@")[0]}
-                    {canWrite && mid && (
+                    {mid && (
                       <button
                         type="button"
                         className="badge-remove"
@@ -766,7 +766,7 @@ export function PendingNight({
               })}
             </ul>
           )}
-          {canWrite && available.length > 0 && (
+          {available.length > 0 && (
             <div className="roster-add">
               <select
                 value={addId}

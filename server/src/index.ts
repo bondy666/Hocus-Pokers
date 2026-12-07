@@ -2080,10 +2080,10 @@ app.post("/api/planning/dates/:id/start", async (req, res) => {
   }
 });
 
-// Add a member to a locked-in night's roster (organiser only). Stored as a
-// planning vote carrying the member's user_id so they get confirmed on start.
+// Add a member to a locked-in night's roster. Public, like the rest of the
+// planner — late joiners get added from WhatsApp without signing in. Stored as
+// a planning vote carrying the member's user_id so they get confirmed on start.
 app.post("/api/planning/dates/:id/players", async (req, res) => {
-  if (!requireUser(req, res)) return;
   if (!requireDb(res)) return;
   try {
     await ensurePlanningSchema();
@@ -2136,10 +2136,9 @@ app.post("/api/planning/dates/:id/players", async (req, res) => {
   }
 });
 
-// Remove a member from a locked-in night's roster (organiser only). Matches by
-// user_id or by the member's email so both added players and voters can go.
+// Remove a member from a locked-in night's roster. Public, like adding. Matches
+// by user_id or by the member's email so both added players and voters can go.
 app.delete("/api/planning/dates/:id/players/:userId", async (req, res) => {
-  if (!requireUser(req, res)) return;
   if (!requireDb(res)) return;
   try {
     await ensurePlanningSchema();
